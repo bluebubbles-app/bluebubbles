@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f9">
+    <meta name="description" content="BlueBubbles est une application SMS et MMS pour Android inspirée du soin apporté aux interfaces Messages d'autrefois.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="BlueBubbles — Les messages, avec du caractère">
+    <meta property="og:description" content="SMS et MMS sur Android. Trois interfaces, une même attention aux détails.">
+    <meta property="og:image" content="assets/bluebubbles-icon.png">
+    <link rel="icon" type="image/png" href="assets/bluebubbles-icon.png">
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="app.js"></script>
+    <title>BlueBubbles — Les messages, avec du caractère</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="#accueil" aria-label="BlueBubbles, accueil">
+          <img src="assets/bluebubbles-icon.png" alt="" width="40" height="40">
+          <span>BlueBubbles</span>
+        </a>
+        <nav class="desktop-nav" aria-label="Navigation principale">
+          <a href="#interfaces">Interfaces</a>
+          <a href="#fonctionnalites">Fonctionnalités</a>
+          <a href="#installer">Installer</a>
+        </nav>
+        <a class="header-link" href="https://github.com/bluebubbles-app/bluebubbles">Code source</a>
+      </div>
+    </header>
+
+    <main id="contenu">
+      <section class="hero shell" id="accueil" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-rule"></span> MESSAGERIE POUR ANDROID</p>
+          <h1 id="hero-title">Les messages,<br><em>avec du caractère.</em></h1>
+          <p class="hero-lead">Une application SMS et MMS qui retrouve le plaisir des interfaces soignées. Les détails d’hier, la liberté de choisir aujourd’hui.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#interfaces">Découvrir l’interface</a>
+            <a class="button button-text" href="https://github.com/bluebubbles-app/bluebubbles">Explorer le code</a>
+          </div>
+          <p class="hero-meta">Android <span aria-hidden="true">·</span> SMS &amp; MMS <span aria-hidden="true">·</span> Code public</p>
+        </div>
+
+        <div class="showcase" id="demo" data-era="classic" data-color="green">
+          <div class="showcase-aura" aria-hidden="true"></div>
+          <div class="phone" aria-label="Aperçu illustratif de BlueBubbles">
+            <div class="phone-screen">
+              <div class="status-bar" aria-hidden="true"><span>9:41</span><span class="status-signals"><span class="signal-bars">▂▄▆</span><span class="wifi-mark">◕</span><span class="battery-mark"></span></span></div>
+              <div class="chat-header"><span class="chat-back">Messages</span><strong>Camille</strong><span class="chat-edit">Edit</span></div>
+              <div class="chat-content">
+                <div class="chat-date">Aujourd’hui 18:02</div>
+                <div class="bubble incoming">À quelle heure on se retrouve&nbsp;?</div>
+                <div class="bubble outgoing">Vers 18 h, ça te va&nbsp;?</div>
+                <div class="bubble incoming">Parfait. À tout à l’heure.</div>
+                <div class="bubble outgoing">À tout à l’heure&nbsp;!</div>
+                <div class="chat-delivered">Envoyé</div>
+              </div>
+              <div class="composer"><span class="camera" aria-hidden="true">◉</span><span class="composer-input">Message</span><span class="composer-send">Send</span></div>
+            </div>
+          </div>
+          <div class="showcase-caption"><span>APERÇU INTERACTIF</span><span>Messages fictifs</span></div>
+        </div>
+      </section>
+
+      <section class="era-section" id="interfaces" aria-labelledby="era-title">
+        <div class="shell">
+          <div class="section-heading">
+            <p class="section-kicker">L’INTERFACE</p>
+            <h2 id="era-title">Trois époques.<br>Une même conversation.</h2>
+            <p>Choisissez l’ambiance qui vous ressemble. Le contenu reste le vôtre, la présentation change.</p>
+          </div>
+          <div class="era-picker" role="group" aria-label="Choisir un aperçu d’interface">
+            <button type="button" class="era-option is-active" data-era-button="classic" aria-pressed="true"><span class="era-name">iOS 3.0</span><span class="era-note">Le relief</span></button>
+            <button type="button" class="era-option" data-era-button="clear" aria-pressed="false"><span class="era-name">iOS 17</span><span class="era-note">La clarté</span></button>
+            <button type="button" class="era-option" data-era-button="glass" aria-pressed="false"><span class="era-name">iOS 26</span><span class="era-note">La lumière</span></button>
+          </div>
+          <p class="color-choice">Bulles envoyées <button type="button" class="color-control" aria-label="Changer la couleur des bulles envoyées" aria-pressed="false"><span class="color-swatch" aria-hidden="true"></span><span class="color-label">Vert</span></button></p>
+        </div>
+      </section>
+
+      <section class="features shell" id="fonctionnalites" aria-labelledby="features-title">
+        <div class="section-heading feature-heading">
+          <p class="section-kicker">AU QUOTIDIEN</p>
+          <h2 id="features-title">Le charme dans la forme.<br>Le sérieux dans l’usage.</h2>
+        </div>
+        <div class="feature-list">
+          <article><h3>Vos SMS et MMS</h3><p>Lire et envoyer des messages, photos et notes vocales avec les fonctions de messagerie d’Android.</p></article>
+          <article><h3>Vos réglages</h3><p>Choisissez l’interface, la couleur des bulles, la taille du texte et l’icône de l’application.</p></article>
+          <article><h3>Vos données</h3><p>Recherche locale et export ou import des conversations au format JSON. Aucun compte BlueBubbles n’est nécessaire.</p></article>
+        </div>
+      </section>
+
+      <section class="install-section" id="installer" aria-labelledby="install-title">
+        <div class="shell install-grid">
+          <div>
+            <p class="section-kicker">POUR COMMENCER</p>
+            <h2 id="install-title">Une application ouverte.<br>Une installation encore manuelle.</h2>
+            <p>Le code est public. Une version distribuée via une boutique n’est pas encore disponible&nbsp;; vous pouvez aujourd’hui compiler l’application avec Flutter sur un appareil Android.</p>
+            <a class="button button-light" href="https://github.com/bluebubbles-app/bluebubbles">Ouvrir le dépôt GitHub</a>
+          </div>
+          <div class="install-steps">
+            <p class="install-label">SUR VOTRE ORDINATEUR</p>
+            <pre><code>git clone https://github.com/bluebubbles-app/bluebubbles.git
+cd bluebubbles
+flutter create --platforms=android --project-name bluebubbles --org io.github.bluebubblesapp .
+bash tool/setup_android.sh
+flutter run --release -d &lt;identifiant-appareil&gt;</code></pre>
+            <p>Le mode release évite le surcoût du mode debug. Il faut un téléphone Android connecté et Flutter installé.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div><strong>BlueBubbles</strong><p>Des messages, à votre façon.</p></div>
+        <div class="footer-links"><a href="https://github.com/bluebubbles-app/bluebubbles">GitHub</a><a href="https://github.com/bluebubbles-app/bluebubbles/issues">Signaler un problème</a><a href="https://github.com/bluebubbles-app/bluebubbles/blob/main/LICENSE">Licence</a></div>
+      </div>
+      <p class="shell legal-note">Projet indépendant, non affilié à Apple. BlueBubbles utilise les fonctions SMS et MMS d’Android et n’accède ni à iMessage ni aux conversations RCS.</p>
+    </footer>
+  </body>
+</html>

@@ -3,6 +3,9 @@
 BlueBubbles is a standalone Flutter messaging interface for Android, inspired
 by the OpenBubbles Cupertino appearance and the iPhone Messages experience.
 
+The project website is in [`docs/`](docs/) and is ready to publish through
+GitHub Pages from the `main` branch's `/docs` folder.
+
 ## Included
 
 - conversation list and pinned conversations;
@@ -83,5 +86,5 @@ the demo data can be removed completely.
 ## License and attribution
 
 This prototype preserves the OpenBubbles Apache 2.0 license for adapted
-portions. See `LICENSE` and `NOTICE`. It is not affiliated with Apple and does
-not contain assets extracted from Apple software.
+portions. See `LICENSE` and `NOTICE` for the separate rights associated with
+bundled assets, including Apple Color Emoji. It is not affiliated with Apple.
