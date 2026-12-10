@@ -1645,35 +1645,30 @@ class _ConversationHeader extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Positioned(
-                left: 6,
-                top: _ios3ConversationHeaderCenterY -
-                    (_ios3ConversationHeaderButtonHeight / 2),
-                child: Ios3NavigationButton(
-                  key: const ValueKey('conversation-back-button'),
-                  label: backLabel,
-                  backShape: true,
-                  height: _ios3ConversationHeaderButtonHeight,
-                  maxWidth: maxBackWidth,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ),
               Positioned.fill(
-                child: IgnorePointer(
-                  child: Transform.translate(
-                    offset: Offset(
-                      screenCenterCorrection,
-                      0,
-                    ),
-                    child: Center(
-                      child: SizedBox(
-                        width: 130,
-                        child: showSendingProgress
-                            ? _Ios3SendingProgress(
+                child: Transform.translate(
+                  offset: Offset(
+                    screenCenterCorrection,
+                    0,
+                  ),
+                  child: Center(
+                    child: SizedBox(
+                      width: 130,
+                      child: showSendingProgress
+                          ? IgnorePointer(
+                              child: _Ios3SendingProgress(
                                 isSending: isSending,
                                 onCompleted: onSendingProgressCompleted,
-                              )
-                            : Transform.translate(
+                              ),
+                            )
+                          : CupertinoButton(
+                              minSize: 0,
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                onOpenContact();
+                              },
+                              child: Transform.translate(
                                 offset: const Offset(0, 2),
                                 child: Text(
                                   conversation.title,
@@ -1689,9 +1684,22 @@ class _ConversationHeader extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                      ),
+                            ),
                     ),
                   ),
+                ),
+              ),
+              Positioned(
+                left: 6,
+                top: _ios3ConversationHeaderCenterY -
+                    (_ios3ConversationHeaderButtonHeight / 2),
+                child: Ios3NavigationButton(
+                  key: const ValueKey('conversation-back-button'),
+                  label: backLabel,
+                  backShape: true,
+                  height: _ios3ConversationHeaderButtonHeight,
+                  maxWidth: maxBackWidth,
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),
               Positioned(
