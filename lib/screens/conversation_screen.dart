@@ -36,6 +36,8 @@ class ConversationScreen extends StatefulWidget {
     required this.onLoadOlder,
     required this.onSend,
     this.onSendAttachment,
+    this.previewComposerController,
+    this.previewGalleryImages,
     required this.onRetrySend,
     required this.onCall,
     required this.onOpenContact,
@@ -52,6 +54,8 @@ class ConversationScreen extends StatefulWidget {
   final ValueChanged<String> onSend;
   final void Function(MessageAttachment attachment, String caption)?
       onSendAttachment;
+  final PreviewComposerController? previewComposerController;
+  final List<MessageAttachment>? previewGalleryImages;
   final ValueChanged<ChatMessage> onRetrySend;
   final VoidCallback onCall;
   final VoidCallback onOpenContact;
@@ -1086,6 +1090,8 @@ class _ConversationScreenState extends State<ConversationScreen>
                 MessageComposer(
                   onSend: _send,
                   onSendAttachment: _sendAttachment,
+                  previewController: widget.previewComposerController,
+                  previewGalleryImages: widget.previewGalleryImages,
                 ),
               ],
             ],

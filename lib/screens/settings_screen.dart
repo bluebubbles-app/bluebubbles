@@ -16,6 +16,7 @@ class SettingsScreen extends StatefulWidget {
     required this.smsController,
     required this.onEnableSmsMode,
     required this.onReloadPhoneMessages,
+    this.previewScrollController,
   });
 
   final List<Conversation> conversations;
@@ -23,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
   final AndroidSmsController smsController;
   final Future<bool> Function() onEnableSmsMode;
   final Future<void> Function() onReloadPhoneMessages;
+  final ScrollController? previewScrollController;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -309,6 +311,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settings = AppSettingsScope.of(context);
     final useIos3 = settings.interfaceStyle == InterfaceStyle.ios3;
     final content = ListView(
+      controller: widget.previewScrollController,
       padding: useIos3
           ? const EdgeInsets.fromLTRB(10, 14, 10, 28)
           : EdgeInsets.zero,

@@ -17,13 +17,18 @@ git pull
 bash tool/record_preview.sh
 ```
 
-The script launches an existing emulator if needed, builds the separate
-`lib/preview_capture.dart` entry point, and records the actual conversation
-screen as it automatically shows a fictional conversation in iOS 3.0, iOS 17,
-and iOS 26 styles. It never requests the default SMS role or reads phone
-messages. The result is `~/bluebubbles-previews/bluebubbles-all-themes.mp4`;
-keep it outside the public repository until it has been reviewed. The script
-stops before building when less than 4 GB is free on the project volume.
+The script launches an existing emulator if needed and builds the separate
+`lib/preview_capture.dart` entry point. It records six individual videos:
+iOS 3.0, iOS 17, and iOS 26, each with green and blue sent bubbles. Every video
+shows the real conversation list, a fictional conversation with automatic SMS
+composition and sending, selection of a bundled sample photo from the app's
+gallery sheet, and the Settings screen. Everything is in English. It never
+requests the default SMS role or reads phone messages or photos. The files are
+saved in `~/bluebubbles-previews/` as `bluebubbles-ios3-green.mp4` and the
+corresponding names for the other five variants. The six recordings use about
+110 MB at the configured 4 Mb/s bitrate; the build reuses one APK output. Keep
+the videos outside the public repository until they have been reviewed. The
+script stops before building when less than 4 GB is free on the project volume.
 
 ## Android release
 

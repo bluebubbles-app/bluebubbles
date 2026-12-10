@@ -12,6 +12,44 @@ import '../settings/app_settings.dart';
 import '../theme/messages_theme.dart';
 import 'liquid_glass_surface.dart';
 
+// Drives the real composer during an isolated, fictional preview recording.
+class PreviewComposerController {
+  _MessageComposerState? _state;
+
+  Future<void> type(String text) async {
+    final state = _state;
+    if (state == null) return;
+    state._focusNode.requestFocus();
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    for (var index = 1; index <= text.length; index++) {
+      if (!state.mounted) return;
+      state._controller.text = text.substring(0, index);
+      state._controller.selection = TextSelection.collapsed(offset: index);
+      await Future<void>.delayed(const Duration(milliseconds: 45));
+    }
+  }
+
+  void send() => _state?._send();
+
+  Future<void> openGallery() async {
+    final state = _state;
+    if (state == null) return;
+    state._focusNode.unfocus();
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (state.mounted) await state._openMediaLibrary();
+  }
+
+  void selectPhoto(int index) {
+    final state = _state;
+    final photos = state?.widget.previewGalleryImages;
+    if (state == null || !state._previewGalleryOpen || photos == null ||
+        index < 0 || index >= photos.length) {
+      return;
+    }
+    Navigator.of(state.context).pop(photos[index]);
+  }
+}
+
 class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
@@ -20,6 +58,8 @@ class MessageComposer extends StatefulWidget {
     this.compactLeadingAction = false,
     this.enabled = true,
     this.focusNode,
+    this.previewController,
+    this.previewGalleryImages,
   });
 
   final ValueChanged<String> onSend;
@@ -28,6 +68,8 @@ class MessageComposer extends StatefulWidget {
   final bool compactLeadingAction;
   final bool enabled;
   final FocusNode? focusNode;
+  final PreviewComposerController? previewController;
+  final List<MessageAttachment>? previewGalleryImages;
 
   @override
   State<MessageComposer> createState() => _MessageComposerState();
@@ -47,12 +89,14 @@ class _MessageComposerState extends State<MessageComposer> {
   Duration _recordingDuration = Duration.zero;
   Timer? _recordingTimer;
   MessageAttachment? _draftAttachment;
+  bool _previewGalleryOpen = false;
 
   @override
   void initState() {
     super.initState();
     _ownsFocusNode = widget.focusNode == null;
     _focusNode = widget.focusNode ?? FocusNode();
+    widget.previewController?._state = this;
     _controller.addListener(_onTextChanged);
     _previewPlayer.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _previewPlaying = false);
@@ -70,7 +114,9 @@ class _MessageComposerState extends State<MessageComposer> {
     final attachment = _draftAttachment;
     if (text.isEmpty && attachment == null) return;
     HapticFeedback.lightImpact();
-    unawaited(MessageSounds.playSent());
+    if (widget.previewController == null) {
+      unawaited(MessageSounds.playSent());
+    }
     if (attachment == null) {
       widget.onSend(text);
     } else {
@@ -233,19 +279,30 @@ class _MessageComposerState extends State<MessageComposer> {
     if (_busy || _recording) return;
     setState(() => _busy = true);
     try {
-      if (!await _requestMediaPermission('photos')) return;
+      final previewImages = widget.previewGalleryImages;
+      final sampleImages = previewImages ?? const <MessageAttachment>[];
+      if (previewImages == null && !await _requestMediaPermission('photos')) {
+        return;
+      }
       if (!mounted) return;
       final useIos26 =
           AppSettingsScope.maybeOf(context)?.interfaceStyle ==
               InterfaceStyle.ios26;
+      _previewGalleryOpen = previewImages != null;
       final selected = await showCupertinoModalPopup<MessageAttachment>(
         context: context,
         barrierColor: useIos26
             ? CupertinoColors.transparent
             : const Color(0x33000000),
         builder: (context) => _MediaLibrarySheet(
-          loadPage: _loadImagePage,
-          pickFromGallery: _pickGalleryImage,
+          loadPage: previewImages == null
+              ? _loadImagePage
+              : (offset) async => offset == 0
+                  ? sampleImages
+                  : const <MessageAttachment>[],
+          pickFromGallery: previewImages == null
+              ? _pickGalleryImage
+              : () async => sampleImages.isEmpty ? null : sampleImages.first,
           useIos26: useIos26,
         ),
       );
@@ -260,6 +317,7 @@ class _MessageComposerState extends State<MessageComposer> {
         );
       }
     } finally {
+      _previewGalleryOpen = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -352,6 +410,9 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    if (widget.previewController?._state == this) {
+      widget.previewController?._state = null;
+    }
     _recordingTimer?.cancel();
     if (_recording) {
       unawaited(_channel.invokeMethod<void>('cancelVoiceRecording'));

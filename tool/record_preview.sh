@@ -52,20 +52,28 @@ if [[ -z "$serial" ]]; then
   exit 1
 fi
 
-echo "Building the recording-only app for $serial..."
+echo "Preparing the recording-only app for $serial..."
 bash tool/setup_android.sh
-flutter build apk --debug --target lib/preview_capture.dart
-"$adb_bin" -s "$serial" install -r build/app/outputs/flutter-apk/app-debug.apk
-
 mkdir -p "$output_dir"
-"$adb_bin" -s "$serial" shell am force-stop io.github.bluebubblesapp.bluebubbles
-"$adb_bin" -s "$serial" shell am start -n \
-  io.github.bluebubblesapp.bluebubbles/io.github.bluebubblesapp.bluebubbles.MainActivity
-echo "Recording the three automatic conversation scenes..."
-"$adb_bin" -s "$serial" shell screenrecord \
-  --bit-rate 6000000 --time-limit 38 "$device_video"
-"$adb_bin" -s "$serial" pull \
-  "$device_video" "$output_dir/bluebubbles-all-themes.mp4"
-"$adb_bin" -s "$serial" shell rm "$device_video"
+for style in ios3 ios17 ios26; do
+  for color in green blue; do
+    name="bluebubbles-$style-$color.mp4"
+    echo "Building and recording $style with $color bubbles..."
+    flutter build apk --debug --target lib/preview_capture.dart \
+      --dart-define="PREVIEW_STYLE=$style" \
+      --dart-define="PREVIEW_COLOR=$color"
+    "$adb_bin" -s "$serial" install -r \
+      build/app/outputs/flutter-apk/app-debug.apk
+    "$adb_bin" -s "$serial" shell am force-stop \
+      io.github.bluebubblesapp.bluebubbles
+    "$adb_bin" -s "$serial" shell rm -f "$device_video"
+    "$adb_bin" -s "$serial" shell am start -n \
+      io.github.bluebubblesapp.bluebubbles/io.github.bluebubblesapp.bluebubbles.MainActivity
+    "$adb_bin" -s "$serial" shell screenrecord \
+      --bit-rate 4000000 --time-limit 36 "$device_video"
+    "$adb_bin" -s "$serial" pull "$device_video" "$output_dir/$name"
+    "$adb_bin" -s "$serial" shell rm -f "$device_video"
+  done
+done
 
-echo "Done: $output_dir/bluebubbles-all-themes.mp4"
+echo "Done: six separate videos in $output_dir"
