@@ -129,6 +129,21 @@ if ! grep -q 'android-smsmms' "$app_gradle"; then
   fi
 fi
 
+# The recording script passes this Gradle property only for its profile build.
+# A distinct application ID keeps the preview off the real SMS installation.
+if ! grep -q 'bluebubblesPreview' "$app_gradle"; then
+  cat >> "$app_gradle" <<'GRADLE_PREVIEW'
+
+android {
+    defaultConfig {
+        if (project.hasProperty("bluebubblesPreview")) {
+            applicationIdSuffix = ".preview"
+        }
+    }
+}
+GRADLE_PREVIEW
+fi
+
 cd "$project_root"
 flutter pub get
 
