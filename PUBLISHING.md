@@ -7,6 +7,24 @@ choose **Deploy from a branch**, `main`, and `/docs`, then save. GitHub Pages
 will serve it at `https://bluebubbles-app.github.io/bluebubbles/`. The site
 uses relative asset paths and needs no build or external hosting service.
 
+## Record app previews
+
+On a Mac with Flutter and an Android emulator already installed, run:
+
+```bash
+cd ~/bluebubbles
+git pull
+bash tool/record_preview.sh
+```
+
+The script launches an existing emulator if needed, builds the separate
+`lib/preview_capture.dart` entry point, and records the actual conversation
+screen as it automatically shows a fictional conversation in iOS 3.0, iOS 17,
+and iOS 26 styles. It never requests the default SMS role or reads phone
+messages. The result is `~/bluebubbles-previews/bluebubbles-all-themes.mp4`;
+keep it outside the public repository until it has been reviewed. The script
+stops before building when less than 4 GB is free on the project volume.
+
 ## Android release
 
 The current repository does not track a generated `android/` directory, a
