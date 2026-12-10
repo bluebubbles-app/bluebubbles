@@ -70,7 +70,7 @@ for style in ios3 ios17 ios26; do
     "$adb_bin" -s "$serial" shell am start -n \
       io.github.bluebubblesapp.bluebubbles/io.github.bluebubblesapp.bluebubbles.MainActivity
     "$adb_bin" -s "$serial" shell screenrecord \
-      --bit-rate 4000000 --time-limit 36 "$device_video"
+      --bit-rate 4000000 --time-limit 42 "$device_video"
     "$adb_bin" -s "$serial" pull "$device_video" "$output_dir/$name"
     "$adb_bin" -s "$serial" shell rm -f "$device_video"
   done

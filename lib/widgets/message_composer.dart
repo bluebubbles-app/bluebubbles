@@ -15,6 +15,7 @@ import 'liquid_glass_surface.dart';
 // Drives the real composer during an isolated, fictional preview recording.
 class PreviewComposerController {
   _MessageComposerState? _state;
+  _MediaLibrarySheetState? _galleryState;
 
   Future<void> type(String text) async {
     final state = _state;
@@ -37,6 +38,16 @@ class PreviewComposerController {
     state._focusNode.unfocus();
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (state.mounted) await state._openMediaLibrary();
+  }
+
+  Future<void> scrollGalleryToLast() async {
+    final controller = _galleryState?._scrollController;
+    if (controller == null || !controller.hasClients) return;
+    await controller.animateTo(
+      controller.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeInOut,
+    );
   }
 
   void selectPhoto(int index) {
@@ -304,6 +315,8 @@ class _MessageComposerState extends State<MessageComposer> {
               ? _pickGalleryImage
               : () async => sampleImages.isEmpty ? null : sampleImages.first,
           useIos26: useIos26,
+          hideFullLibraryTile: previewImages != null,
+          previewController: widget.previewController,
         ),
       );
       if (mounted && selected != null) {
@@ -1611,11 +1624,15 @@ class _MediaLibrarySheet extends StatefulWidget {
     required this.loadPage,
     required this.pickFromGallery,
     required this.useIos26,
+    this.hideFullLibraryTile = false,
+    this.previewController,
   });
 
   final Future<List<MessageAttachment>> Function(int offset) loadPage;
   final Future<MessageAttachment?> Function() pickFromGallery;
   final bool useIos26;
+  final bool hideFullLibraryTile;
+  final PreviewComposerController? previewController;
 
   @override
   State<_MediaLibrarySheet> createState() => _MediaLibrarySheetState();
@@ -1635,6 +1652,7 @@ class _MediaLibrarySheetState extends State<_MediaLibrarySheet> {
   @override
   void initState() {
     super.initState();
+    widget.previewController?._galleryState = this;
     if (widget.useIos26) _height = 340;
     _scrollController.addListener(_onScroll);
     unawaited(_loadNextPage());
@@ -1702,6 +1720,9 @@ class _MediaLibrarySheetState extends State<_MediaLibrarySheet> {
 
   @override
   void dispose() {
+    if (widget.previewController?._galleryState == this) {
+      widget.previewController?._galleryState = null;
+    }
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -1728,9 +1749,11 @@ class _MediaLibrarySheetState extends State<_MediaLibrarySheet> {
         mainAxisSpacing: widget.useIos26 ? 19 : 6,
         childAspectRatio: widget.useIos26 ? 1.0 : 122 / 117,
       ),
-      itemCount: 1 + _images.length + (showStatusTile ? 1 : 0),
+      itemCount: (widget.hideFullLibraryTile ? 0 : 1) +
+          _images.length +
+          (showStatusTile ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == 0) {
+        if (!widget.hideFullLibraryTile && index == 0) {
           return CupertinoButton(
             key: const ValueKey('full-photo-library-picker'),
             padding: EdgeInsets.zero,
@@ -1767,7 +1790,7 @@ class _MediaLibrarySheetState extends State<_MediaLibrarySheet> {
             ),
           );
         }
-        final imageIndex = index - 1;
+        final imageIndex = index - (widget.hideFullLibraryTile ? 0 : 1);
         if (imageIndex == _images.length) {
           return Center(
             child: _error == null

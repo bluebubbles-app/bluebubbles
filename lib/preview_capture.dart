@@ -21,14 +21,22 @@ import 'widgets/message_composer.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  const photoPaths = [
+    'assets/preview/01-car.png',
+    'assets/preview/02-ice-cream.png',
+    'assets/preview/03-sunflowers.png',
+    'assets/preview/04-clownfish.png',
+    'assets/preview/05-field.png',
+    'assets/preview/06-cows.png',
+    'assets/preview/07-rooftop.png',
+  ];
   final photos = await Future.wait(
-    List.generate(5, (index) async {
-      final path = 'assets/photos/hike-${index + 1}.jpg';
-      final data = await rootBundle.load(path);
+    List.generate(photoPaths.length, (index) async {
+      final data = await rootBundle.load(photoPaths[index]);
       return MessageAttachment(
         kind: MessageAttachmentKind.image,
         uri: 'preview-photo-${index + 1}',
-        mimeType: 'image/jpeg',
+        mimeType: 'image/png',
         name: 'Photo ${index + 1}',
         thumbnailBytes: data.buffer.asUint8List(
           data.offsetInBytes,
@@ -160,13 +168,16 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
     await _pause(1);
     _composer.send();
     await _pause(2);
-    _queueIncoming('Sounds good! See you soon.');
+    _queueIncoming('Sounds good 👍 See you soon.');
     await _pause(2);
     if (!mounted) return;
     unawaited(_composer.openGallery());
     await _pause(3);
     if (!mounted) return;
-    _composer.selectPhoto(1);
+    await _composer.scrollGalleryToLast();
+    await _pause(1);
+    _composer.selectPhoto(widget.photos.length - 1);
+    await _composer.type("This is where we're going tonight.");
     await _pause(1);
     _composer.send();
     await _pause(3);
@@ -206,6 +217,15 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
       ..updatedAt = now;
   }
 
+  void _sendPreviewAttachment(MessageAttachment attachment, String caption) {
+    if (_style == InterfaceStyle.ios3 && caption.trim().isNotEmpty) {
+      _addMessage('', fromMe: true, attachment: attachment);
+      _addMessage(caption, fromMe: true);
+    } else {
+      _addMessage(caption, fromMe: true, attachment: attachment);
+    }
+  }
+
   void _queueIncoming(String text) {
     final now = DateTime.now();
     _pendingMessages.add(ChatMessage(
@@ -236,8 +256,7 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
         onLoad: () => _loadConversation(_featured),
         onLoadOlder: () async => 0,
         onSend: (text) => _addMessage(text, fromMe: true),
-        onSendAttachment: (attachment, caption) =>
-            _addMessage(caption, fromMe: true, attachment: attachment),
+        onSendAttachment: _sendPreviewAttachment,
         onRetrySend: (_) {},
         onCall: () {},
         onOpenContact: () {},
@@ -261,7 +280,7 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
         loadError: null,
         onSend: (conversation, text) => _addMessage(text, fromMe: true),
         onSendAttachment: (conversation, attachment, caption) =>
-            _addMessage(caption, fromMe: true, attachment: attachment),
+            _sendPreviewAttachment(attachment, caption),
         onRetrySend: (conversation, message) {},
         onReplaceConversations: (items) =>
             setState(() => _conversations = items),
@@ -306,6 +325,7 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
             textTheme: CupertinoTextThemeData(
               textStyle: TextStyle(
                 fontFamily: 'SF Pro Text',
+                fontFamilyFallback: ['Apple Color Emoji', 'Noto Color Emoji'],
                 color: CupertinoColors.black,
               ),
             ),
