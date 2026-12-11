@@ -9,8 +9,7 @@ uses relative asset paths and needs no build or external hosting service.
 
 ## Record app previews
 
-On a Mac with Flutter and a physical Android phone connected over USB with
-debugging enabled, run:
+On a Mac with Flutter and an existing Android emulator, run:
 
 ```bash
 cd ~/bluebubbles
@@ -18,11 +17,11 @@ git pull
 bash tool/record_preview.sh
 ```
 
-Pass the phone's ADB serial as an optional argument when several devices are
-connected. The script builds `lib/preview_capture.dart` in Flutter profile
-mode and installs it under a separate `.preview` application ID, leaving the
-normal SMS app untouched. It removes the preview installation when finished.
-Android emulators cannot run Flutter profile mode. Recording is capped at
+The script uses a running emulator or starts the first existing AVD. It never
+targets a physical phone. It builds `lib/preview_capture.dart` as a release
+APK and installs it under a separate `.preview` application ID, leaving the
+normal SMS app untouched. It removes the preview installation when finished
+and closes the emulator only if it started it. Recording is capped at
 1080 pixels wide to reduce encoder load. It records six individual videos:
 iOS 3.0, iOS 17, and iOS 26, each with green and blue sent bubbles. Every video
 shows the real conversation list, a fictional conversation with automatic SMS

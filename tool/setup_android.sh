@@ -129,7 +129,7 @@ if ! grep -q 'android-smsmms' "$app_gradle"; then
   fi
 fi
 
-# The recording script passes this Gradle property only for its profile build.
+# The recording script passes this Gradle property only for its preview build.
 # A distinct application ID keeps the preview off the real SMS installation.
 if ! grep -q 'bluebubblesPreview' "$app_gradle"; then
   cat >> "$app_gradle" <<'GRADLE_PREVIEW'

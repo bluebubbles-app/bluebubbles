@@ -27,39 +27,79 @@ if [[ -n "$free_kb" && "$free_kb" -lt 4194304 ]]; then
 fi
 
 serial="${1:-}"
-if [[ -z "$serial" ]]; then
-  serial="$("$adb_bin" devices | awk '$2 == "device" && $1 !~ /^emulator-/ { print $1; exit }')"
-fi
-if [[ -z "$serial" ]]; then
-  echo "Connect a physical Android phone with USB debugging enabled." >&2
-  echo "Flutter profile mode cannot run on an Android emulator." >&2
+if [[ -n "$serial" && "$serial" != emulator-* ]]; then
+  echo "This script records an Android emulator, not a physical phone. Run it without the phone serial." >&2
   exit 1
 fi
-if [[ "$serial" == emulator-* ]]; then
-  echo "An emulator cannot run this profile-mode recording." >&2
-  exit 1
-fi
-"$adb_bin" -s "$serial" get-state >/dev/null
-
 installed_preview=0
 stay_on_changed=0
+launched_emulator=0
+emulator_pid=""
 cleanup() {
-  "$adb_bin" -s "$serial" shell rm -f "$device_video" >/dev/null 2>&1 || true
-  "$adb_bin" -s "$serial" shell rm -f "$probe_video" >/dev/null 2>&1 || true
-  if [[ "$installed_preview" == 1 ]]; then
-    "$adb_bin" -s "$serial" uninstall "$preview_package" >/dev/null 2>&1 || true
+  if [[ -n "$serial" ]]; then
+    "$adb_bin" -s "$serial" shell rm -f "$device_video" >/dev/null 2>&1 || true
+    "$adb_bin" -s "$serial" shell rm -f "$probe_video" >/dev/null 2>&1 || true
+    if [[ "$installed_preview" == 1 ]]; then
+      "$adb_bin" -s "$serial" uninstall "$preview_package" >/dev/null 2>&1 || true
+    fi
+    if [[ "$stay_on_changed" == 1 ]]; then
+      if [[ "$original_stay_on" =~ ^[0-9]+$ ]]; then
+        "$adb_bin" -s "$serial" shell settings put global \
+          stay_on_while_plugged_in "$original_stay_on" >/dev/null 2>&1 || true
+      else
+        "$adb_bin" -s "$serial" shell settings delete global \
+          stay_on_while_plugged_in >/dev/null 2>&1 || true
+      fi
+    fi
   fi
-  if [[ "$stay_on_changed" == 1 ]]; then
-    if [[ "$original_stay_on" =~ ^[0-9]+$ ]]; then
-      "$adb_bin" -s "$serial" shell settings put global \
-        stay_on_while_plugged_in "$original_stay_on" >/dev/null 2>&1 || true
-    else
-      "$adb_bin" -s "$serial" shell settings delete global \
-        stay_on_while_plugged_in >/dev/null 2>&1 || true
+  if [[ "$launched_emulator" == 1 ]]; then
+    if [[ -n "$serial" ]]; then
+      "$adb_bin" -s "$serial" emu kill >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$emulator_pid" ]]; then
+      kill "$emulator_pid" >/dev/null 2>&1 || true
     fi
   fi
 }
 trap cleanup EXIT
+
+if [[ -z "$serial" ]]; then
+  serial="$("$adb_bin" devices | awk '$1 ~ /^emulator-[0-9]+$/ { print $1; exit }')"
+fi
+if [[ -z "$serial" ]]; then
+  emulator_bin="$sdk_root/emulator/emulator"
+  if [[ ! -x "$emulator_bin" ]]; then
+    echo "Android Emulator was not found at $emulator_bin" >&2
+    exit 1
+  fi
+  avd_name="$("$emulator_bin" -list-avds | awk 'NF { print; exit }')"
+  if [[ -z "$avd_name" ]]; then
+    echo "No existing Android emulator is configured on this Mac." >&2
+    exit 1
+  fi
+  mkdir -p "$output_dir"
+  echo "Starting the existing Android emulator $avd_name..."
+  "$emulator_bin" -avd "$avd_name" -no-snapshot-save -no-audio \
+    >"$output_dir/emulator-start.log" 2>&1 </dev/null &
+  emulator_pid=$!
+  launched_emulator=1
+fi
+
+for attempt in {1..180}; do
+  if [[ -z "$serial" ]]; then
+    serial="$("$adb_bin" devices | awk '$1 ~ /^emulator-[0-9]+$/ { print $1; exit }')"
+  fi
+  if [[ -n "$serial" ]] && \
+    [[ "$("$adb_bin" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+    break
+  fi
+  sleep 2
+done
+if [[ -z "$serial" ]] || \
+  [[ "$("$adb_bin" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]]; then
+  echo "The Android emulator did not finish booting." >&2
+  exit 1
+fi
 
 original_stay_on="$("$adb_bin" -s "$serial" shell settings get global stay_on_while_plugged_in | tr -d '\r')"
 stay_on_changed=1
@@ -70,7 +110,7 @@ sleep 2
 echo "Checking screen recording before building..."
 if ! "$adb_bin" -s "$serial" shell screenrecord \
   --time-limit 2 "$probe_video"; then
-  echo "Screen recording failed. Keep the phone's display on and unlocked, then run this command again." >&2
+  echo "Screen recording failed on the emulator before the app build." >&2
   exit 1
 fi
 "$adb_bin" -s "$serial" shell rm -f "$probe_video"
@@ -86,7 +126,7 @@ if [[ "$display_size" =~ ^([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
   fi
 fi
 
-echo "Preparing the isolated profile-mode preview for $serial..."
+echo "Preparing the isolated release-mode preview for $serial..."
 bash tool/setup_android.sh
 mkdir -p "$output_dir"
 for style in ios3 ios17 ios26; do
@@ -94,11 +134,11 @@ for style in ios3 ios17 ios26; do
     name="bluebubbles-$style-$color.mp4"
     echo "Building and recording $style with $color bubbles..."
     ORG_GRADLE_PROJECT_bluebubblesPreview=true \
-      flutter build apk --profile --target lib/preview_capture.dart \
+      flutter build apk --release --target lib/preview_capture.dart \
       --dart-define="PREVIEW_STYLE=$style" \
       --dart-define="PREVIEW_COLOR=$color"
     "$adb_bin" -s "$serial" install -r \
-      build/app/outputs/flutter-apk/app-profile.apk
+      build/app/outputs/flutter-apk/app-release.apk
     installed_preview=1
     "$adb_bin" -s "$serial" shell am force-stop \
       "$preview_package"
@@ -120,4 +160,4 @@ for style in ios3 ios17 ios26; do
   done
 done
 
-echo "Done: six profile-mode videos in $output_dir"
+echo "Done: six release-mode videos in $output_dir"
