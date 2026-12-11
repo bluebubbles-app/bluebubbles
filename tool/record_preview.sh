@@ -49,14 +49,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-record_size=()
+record_size=""
 display_size="$("$adb_bin" -s "$serial" shell wm size | tr -d '\r' | sed -nE 's/.*size: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -n 1)"
 if [[ "$display_size" =~ ^([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
   display_width="${BASH_REMATCH[1]}"
   display_height="${BASH_REMATCH[2]}"
   if (( display_width > 1080 )); then
     record_height=$((display_height * 1080 / display_width / 2 * 2))
-    record_size=(--size "1080x$record_height")
+    record_size="1080x$record_height"
   fi
 fi
 
@@ -79,8 +79,13 @@ for style in ios3 ios17 ios26; do
     "$adb_bin" -s "$serial" shell rm -f "$device_video"
     "$adb_bin" -s "$serial" shell am start -n \
       "$preview_package/io.github.bluebubblesapp.bluebubbles.MainActivity"
-    "$adb_bin" -s "$serial" shell screenrecord \
-      "${record_size[@]}" --bit-rate 4000000 --time-limit 42 "$device_video"
+    if [[ -n "$record_size" ]]; then
+      "$adb_bin" -s "$serial" shell screenrecord \
+        --size "$record_size" --bit-rate 4000000 --time-limit 42 "$device_video"
+    else
+      "$adb_bin" -s "$serial" shell screenrecord \
+        --bit-rate 4000000 --time-limit 42 "$device_video"
+    fi
     "$adb_bin" -s "$serial" pull "$device_video" "$output_dir/$name"
     "$adb_bin" -s "$serial" shell rm -f "$device_video"
   done
