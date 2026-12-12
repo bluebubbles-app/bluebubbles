@@ -6,8 +6,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
 adb_bin="$sdk_root/platform-tools/adb"
 output_dir="$HOME/bluebubbles-previews"
-device_video="/sdcard/bluebubbles-preview.mp4"
-probe_video="/sdcard/bluebubbles-recording-check.mp4"
+probe_video="$output_dir/.capture-check.webm"
 preview_package="io.github.bluebubblesapp.bluebubbles.preview"
 
 if [[ ! -x "$adb_bin" ]]; then
@@ -35,10 +34,12 @@ installed_preview=0
 stay_on_changed=0
 launched_emulator=0
 emulator_pid=""
+recording=0
 cleanup() {
   if [[ -n "$serial" ]]; then
-    "$adb_bin" -s "$serial" shell rm -f "$device_video" >/dev/null 2>&1 || true
-    "$adb_bin" -s "$serial" shell rm -f "$probe_video" >/dev/null 2>&1 || true
+    if [[ "$recording" == 1 ]]; then
+      "$adb_bin" -s "$serial" emu screenrecord stop >/dev/null 2>&1 || true
+    fi
     if [[ "$installed_preview" == 1 ]]; then
       "$adb_bin" -s "$serial" uninstall "$preview_package" >/dev/null 2>&1 || true
     fi
@@ -60,6 +61,7 @@ cleanup() {
       kill "$emulator_pid" >/dev/null 2>&1 || true
     fi
   fi
+  rm -f -- "$probe_video"
 }
 trap cleanup EXIT
 
@@ -107,31 +109,31 @@ stay_on_changed=1
 "$adb_bin" -s "$serial" shell input keyevent KEYCODE_WAKEUP
 "$adb_bin" -s "$serial" shell cmd window dismiss-keyguard
 sleep 2
+mkdir -p "$output_dir"
 echo "Checking screen recording before building..."
-if ! "$adb_bin" -s "$serial" shell screenrecord \
-  --time-limit 2 "$probe_video"; then
-  echo "Screen recording failed on the emulator before the app build." >&2
+rm -f -- "$probe_video"
+if ! "$adb_bin" -s "$serial" emu screenrecord start \
+  --time-limit 10 "$probe_video"; then
+  echo "The emulator's host-side screen recorder is unavailable." >&2
   exit 1
 fi
-"$adb_bin" -s "$serial" shell rm -f "$probe_video"
-
-record_size=""
-display_size="$("$adb_bin" -s "$serial" shell wm size | tr -d '\r' | sed -nE 's/.*size: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -n 1)"
-if [[ "$display_size" =~ ^([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
-  display_width="${BASH_REMATCH[1]}"
-  display_height="${BASH_REMATCH[2]}"
-  if (( display_width > 1080 )); then
-    record_height=$((display_height * 1080 / display_width / 2 * 2))
-    record_size="1080x$record_height"
-  fi
+recording=1
+sleep 2
+"$adb_bin" -s "$serial" emu screenrecord stop
+recording=0
+if [[ ! -s "$probe_video" ]]; then
+  echo "The emulator did not create a test video at $probe_video." >&2
+  exit 1
 fi
+rm -f -- "$probe_video"
 
 echo "Preparing the isolated release-mode preview for $serial..."
 bash tool/setup_android.sh
 mkdir -p "$output_dir"
 for style in ios3 ios17 ios26; do
   for color in green blue; do
-    name="bluebubbles-$style-$color.mp4"
+    name="bluebubbles-$style-$color.webm"
+    video_path="$output_dir/$name"
     echo "Building and recording $style with $color bubbles..."
     ORG_GRADLE_PROJECT_bluebubblesPreview=true \
       flutter build apk --release --target lib/preview_capture.dart \
@@ -142,21 +144,22 @@ for style in ios3 ios17 ios26; do
     installed_preview=1
     "$adb_bin" -s "$serial" shell am force-stop \
       "$preview_package"
-    "$adb_bin" -s "$serial" shell rm -f "$device_video"
     "$adb_bin" -s "$serial" shell input keyevent KEYCODE_WAKEUP
     "$adb_bin" -s "$serial" shell cmd window dismiss-keyguard
     "$adb_bin" -s "$serial" shell am start -n \
       "$preview_package/io.github.bluebubblesapp.bluebubbles.MainActivity"
     sleep 2
-    if [[ -n "$record_size" ]]; then
-      "$adb_bin" -s "$serial" shell screenrecord \
-        --size "$record_size" --bit-rate 4000000 --time-limit 42 "$device_video"
-    else
-      "$adb_bin" -s "$serial" shell screenrecord \
-        --bit-rate 4000000 --time-limit 42 "$device_video"
+    rm -f -- "$video_path"
+    "$adb_bin" -s "$serial" emu screenrecord start \
+      --time-limit 40 "$video_path"
+    recording=1
+    sleep 32
+    "$adb_bin" -s "$serial" emu screenrecord stop
+    recording=0
+    if [[ ! -s "$video_path" ]]; then
+      echo "The emulator did not create $video_path." >&2
+      exit 1
     fi
-    "$adb_bin" -s "$serial" pull "$device_video" "$output_dir/$name"
-    "$adb_bin" -s "$serial" shell rm -f "$device_video"
   done
 done
 
