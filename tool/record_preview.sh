@@ -35,10 +35,19 @@ stay_on_changed=0
 launched_emulator=0
 emulator_pid=""
 recording=0
+display_changed=0
+original_size_override=""
+original_density_override=""
 cleanup() {
   if [[ -n "$serial" ]]; then
     if [[ "$recording" == 1 ]]; then
       "$adb_bin" -s "$serial" emu screenrecord stop >/dev/null 2>&1 || true
+    fi
+    if [[ "$display_changed" == 1 ]]; then
+      "$adb_bin" -s "$serial" shell wm size \
+        "${original_size_override:-reset}" >/dev/null 2>&1 || true
+      "$adb_bin" -s "$serial" shell wm density \
+        "${original_density_override:-reset}" >/dev/null 2>&1 || true
     fi
     if [[ "$installed_preview" == 1 ]]; then
       "$adb_bin" -s "$serial" uninstall "$preview_package" >/dev/null 2>&1 || true
@@ -103,6 +112,35 @@ if [[ -z "$serial" ]] || \
   exit 1
 fi
 
+size_info="$("$adb_bin" -s "$serial" shell wm size | tr -d '\r')"
+density_info="$("$adb_bin" -s "$serial" shell wm density | tr -d '\r')"
+original_size_override="$(printf '%s\n' "$size_info" | sed -nE 's/^Override size: ([0-9]+x[0-9]+).*$/\1/p' | tail -n 1)"
+original_density_override="$(printf '%s\n' "$density_info" | sed -nE 's/^Override density: ([0-9]+).*$/\1/p' | tail -n 1)"
+active_size="${original_size_override:-$(printf '%s\n' "$size_info" | sed -nE 's/^Physical size: ([0-9]+x[0-9]+).*$/\1/p' | tail -n 1)}"
+active_density="${original_density_override:-$(printf '%s\n' "$density_info" | sed -nE 's/^Physical density: ([0-9]+).*$/\1/p' | tail -n 1)}"
+if [[ ! "$active_size" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+  echo "Could not read the emulator's display size." >&2
+  exit 1
+fi
+display_width="${BASH_REMATCH[1]}"
+display_height="${BASH_REMATCH[2]}"
+if [[ ! "$active_density" =~ ^[0-9]+$ ]]; then
+  echo "Could not read the emulator's display density." >&2
+  exit 1
+fi
+record_width="$display_width"
+record_height="$display_height"
+if (( display_width > 540 )); then
+  record_width=540
+  record_height=$((display_height * record_width / display_width / 2 * 2))
+  record_density=$(( (active_density * record_width + display_width / 2) / display_width ))
+  display_changed=1
+  "$adb_bin" -s "$serial" shell wm size "${record_width}x${record_height}"
+  "$adb_bin" -s "$serial" shell wm density "$record_density"
+fi
+record_size="${record_width}x${record_height}"
+echo "Recording at $record_size to keep the emulator responsive."
+
 original_stay_on="$("$adb_bin" -s "$serial" shell settings get global stay_on_while_plugged_in | tr -d '\r')"
 stay_on_changed=1
 "$adb_bin" -s "$serial" shell svc power stayon true
@@ -113,7 +151,7 @@ mkdir -p "$output_dir"
 echo "Checking screen recording before building..."
 rm -f -- "$probe_video"
 if ! "$adb_bin" -s "$serial" emu screenrecord start \
-  --time-limit 10 "$probe_video"; then
+  --size "$record_size" --time-limit 10 "$probe_video"; then
   echo "The emulator's host-side screen recorder is unavailable." >&2
   exit 1
 fi
@@ -146,12 +184,25 @@ for style in ios3 ios17 ios26; do
       "$preview_package"
     "$adb_bin" -s "$serial" shell input keyevent KEYCODE_WAKEUP
     "$adb_bin" -s "$serial" shell cmd window dismiss-keyguard
-    "$adb_bin" -s "$serial" shell am start -n \
+    "$adb_bin" -s "$serial" logcat -c
+    "$adb_bin" -s "$serial" shell am start -W -n \
       "$preview_package/io.github.bluebubblesapp.bluebubbles.MainActivity"
-    sleep 2
+    ready_marker="BLUEBUBBLES_PREVIEW_READY $style $color"
+    ready=0
+    for attempt in {1..20}; do
+      if [[ "$("$adb_bin" -s "$serial" logcat -d -s 'flutter:I' '*:S')" == *"$ready_marker"* ]]; then
+        ready=1
+        break
+      fi
+      sleep 1
+    done
+    if [[ "$ready" != 1 ]]; then
+      echo "The $style/$color preview did not signal that its first frame was ready." >&2
+      exit 1
+    fi
     rm -f -- "$video_path"
     "$adb_bin" -s "$serial" emu screenrecord start \
-      --time-limit 40 "$video_path"
+      --size "$record_size" --time-limit 40 "$video_path"
     recording=1
     sleep 32
     "$adb_bin" -s "$serial" emu screenrecord stop

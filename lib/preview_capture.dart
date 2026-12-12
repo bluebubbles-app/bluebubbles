@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -94,7 +95,10 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
   void initState() {
     super.initState();
     _conversations = _seedConversations();
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_play()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('BLUEBUBBLES_PREVIEW_READY $_styleName $_colorName');
+      unawaited(_play());
+    });
   }
 
   @override

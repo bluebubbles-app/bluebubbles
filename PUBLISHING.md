@@ -22,8 +22,11 @@ targets a physical phone. It builds `lib/preview_capture.dart` as a release
 APK and installs it under a separate `.preview` application ID, leaving the
 normal SMS app untouched. It removes the preview installation when finished
 and closes the emulator only if it started it. The emulator records directly
-on the Mac, avoiding video encoding inside the virtual Android device. It
-records six individual videos:
+on the Mac, avoiding video encoding inside the virtual Android device. For the
+recording, it temporarily reduces an existing emulator's display to 540 pixels
+wide with matching density and restores both settings afterward. It waits for
+the new preview's first frame before starting capture. It records six
+individual videos:
 iOS 3.0, iOS 17, and iOS 26, each with green and blue sent bubbles. Every video
 shows the real conversation list, a fictional conversation with automatic SMS
 composition and sending, a seven-photo preview gallery that contains only the
