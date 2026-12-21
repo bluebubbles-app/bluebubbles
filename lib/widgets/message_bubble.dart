@@ -103,6 +103,7 @@ class MessageBubble extends StatefulWidget {
     this.showStatus = false,
     this.shadowElevation = 0,
     this.onRetry,
+    this.onDialNumber,
   });
 
   final ChatMessage message;
@@ -111,6 +112,7 @@ class MessageBubble extends StatefulWidget {
   final bool showStatus;
   final double shadowElevation;
   final VoidCallback? onRetry;
+  final ValueChanged<String>? onDialNumber;
 
   @override
   State<MessageBubble> createState() => _MessageBubbleState();
@@ -275,6 +277,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                             foregroundColor: foregroundColor,
                             useIos3: useIos3,
                             showTail: widget.showTail,
+                            onDialNumber: widget.onDialNumber,
                           ),
                         ),
                       ),
@@ -454,6 +457,7 @@ class _MessageBubbleContent extends StatelessWidget {
     required this.foregroundColor,
     required this.useIos3,
     required this.showTail,
+    required this.onDialNumber,
   });
 
   final ChatMessage message;
@@ -461,6 +465,7 @@ class _MessageBubbleContent extends StatelessWidget {
   final Color foregroundColor;
   final bool useIos3;
   final bool showTail;
+  final ValueChanged<String>? onDialNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -488,14 +493,12 @@ class _MessageBubbleContent extends StatelessWidget {
                     attachment?.kind == MessageAttachmentKind.image
                 ? const EdgeInsets.fromLTRB(10, 0, 10, 8)
                 : EdgeInsets.zero,
-            child: Text(
-              message.text,
-              textAlign: TextAlign.left,
-              textWidthBasis: TextWidthBasis.longestLine,
-              textHeightBehavior: const TextHeightBehavior(
-                applyHeightToFirstAscent: false,
-                applyHeightToLastDescent: false,
-              ),
+            child: _PhoneLinkedText(
+              text: message.text,
+              onDialNumber: onDialNumber,
+              linkColor: useIos3
+                  ? const Color(0xFF4F86BB)
+                  : MessagesPalette.blue,
               style: MessagesText.body(context).copyWith(
                 fontSize: (useIos3 ? 17 : 16) * renderedTextScale,
                 height:
@@ -507,6 +510,157 @@ class _MessageBubbleContent extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class PhoneNumberMatch {
+  const PhoneNumberMatch(this.start, this.end, this.number);
+
+  final int start;
+  final int end;
+  final String number;
+}
+
+final RegExp _phoneCandidate = RegExp(r'\+?\d[\d().\u00a0 -]*\d');
+final RegExp _url = RegExp(r'(?:https?://|www\.)\S+', caseSensitive: false);
+final RegExp _phoneBoundary = RegExp(r'[\w@/:]');
+final RegExp _date = RegExp(
+  r'^(?:\d{1,2}[. -]\d{1,2}[. -]\d{4}|\d{4}[. -]\d{1,2}[. -]\d{1,2})$',
+);
+
+List<PhoneNumberMatch> findPhoneNumbers(String text) {
+  final urls = _url.allMatches(text).toList(growable: false);
+  final numbers = <PhoneNumberMatch>[];
+  for (final match in _phoneCandidate.allMatches(text)) {
+    if (match.start > 0 &&
+        _phoneBoundary.hasMatch(text[match.start - 1])) {
+      continue;
+    }
+    if (match.end < text.length &&
+        _phoneBoundary.hasMatch(text[match.end])) {
+      continue;
+    }
+    if (urls.any((url) => match.start < url.end && match.end > url.start)) {
+      continue;
+    }
+
+    final visibleNumber = match.group(0)!;
+    if (_date.hasMatch(visibleNumber)) continue;
+    final normalized = visibleNumber.startsWith('+')
+        ? visibleNumber.replaceFirst(RegExp(r'\(0\)'), '')
+        : visibleNumber;
+    final dialNumber = normalized.replaceAll(RegExp(r'[^\d+]'), '');
+    final digitCount = dialNumber.replaceAll('+', '').length;
+    if (digitCount < 7 || digitCount > 15) continue;
+    numbers.add(PhoneNumberMatch(match.start, match.end, dialNumber));
+  }
+  return numbers;
+}
+
+class _PhoneLinkedText extends StatefulWidget {
+  const _PhoneLinkedText({
+    required this.text,
+    required this.style,
+    required this.linkColor,
+    required this.onDialNumber,
+  });
+
+  final String text;
+  final TextStyle style;
+  final Color linkColor;
+  final ValueChanged<String>? onDialNumber;
+
+  @override
+  State<_PhoneLinkedText> createState() => _PhoneLinkedTextState();
+}
+
+class _PhoneLinkedTextState extends State<_PhoneLinkedText> {
+  List<PhoneNumberMatch> _numbers = const [];
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _updateNumbers();
+  }
+
+  @override
+  void didUpdateWidget(_PhoneLinkedText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text ||
+        (oldWidget.onDialNumber == null) != (widget.onDialNumber == null)) {
+      _updateNumbers();
+    }
+  }
+
+  void _updateNumbers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+    _numbers = widget.onDialNumber == null
+        ? const []
+        : findPhoneNumbers(widget.text);
+    for (final number in _numbers) {
+      _recognizers.add(
+        TapGestureRecognizer()
+          ..onTap = () => widget.onDialNumber?.call(number.number),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const textHeightBehavior = TextHeightBehavior(
+      applyHeightToFirstAscent: false,
+      applyHeightToLastDescent: false,
+    );
+    if (_numbers.isEmpty) {
+      return Text(
+        widget.text,
+        textAlign: TextAlign.left,
+        textWidthBasis: TextWidthBasis.longestLine,
+        textHeightBehavior: textHeightBehavior,
+        style: widget.style,
+      );
+    }
+
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (var index = 0; index < _numbers.length; index++) {
+      final number = _numbers[index];
+      if (number.start > cursor) {
+        spans.add(TextSpan(text: widget.text.substring(cursor, number.start)));
+      }
+      spans.add(TextSpan(
+        text: widget.text.substring(number.start, number.end),
+        style: TextStyle(
+          color: widget.linkColor,
+          decoration: TextDecoration.underline,
+          decorationColor: widget.linkColor,
+        ),
+        recognizer: _recognizers[index],
+      ));
+      cursor = number.end;
+    }
+    if (cursor < widget.text.length) {
+      spans.add(TextSpan(text: widget.text.substring(cursor)));
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      textAlign: TextAlign.left,
+      textWidthBasis: TextWidthBasis.longestLine,
+      textHeightBehavior: textHeightBehavior,
+      style: widget.style,
     );
   }
 }

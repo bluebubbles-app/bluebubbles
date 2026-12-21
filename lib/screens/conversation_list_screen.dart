@@ -329,6 +329,9 @@ class _ConversationListScreenState extends State<ConversationListScreen> {
               setState(() {});
             },
             onCall: () => widget.onCallConversation(conversation),
+            onDialNumber: (number) {
+              unawaited(widget.smsController.dialNumber(number));
+            },
             onOpenContact: () =>
                 widget.onOpenConversationContact(conversation),
           ),

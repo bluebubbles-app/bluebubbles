@@ -41,6 +41,7 @@ class ConversationScreen extends StatefulWidget {
     required this.onRetrySend,
     required this.onCall,
     required this.onOpenContact,
+    this.onDialNumber,
   });
 
   final Conversation conversation;
@@ -59,6 +60,7 @@ class ConversationScreen extends StatefulWidget {
   final ValueChanged<ChatMessage> onRetrySend;
   final VoidCallback onCall;
   final VoidCallback onOpenContact;
+  final ValueChanged<String>? onDialNumber;
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
@@ -897,6 +899,9 @@ class _ConversationScreenState extends State<ConversationScreen>
                                           DeliveryState.failed
                                       ? () => _retryFailedMessage(message)
                                       : null,
+                                  onDialNumber: _selectionMode
+                                      ? null
+                                      : widget.onDialNumber,
                                 ),
                               );
                               final interactiveMessage = _MessageHoldRegion(
