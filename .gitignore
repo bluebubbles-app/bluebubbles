@@ -35,3 +35,6 @@ desktop.ini
 *.log
 *.tmp
 *.swp
+
+# Release builds
+dist/

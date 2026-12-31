@@ -144,6 +144,61 @@ android {
 GRADLE_PREVIEW
 fi
 
+# Release signing. tool/build_release.sh exports the keystore path and reads
+# its password from the macOS Keychain; neither is ever written to the
+# repository. Without BLUEBUBBLES_KEYSTORE, Flutter keeps its debug key, which
+# is only for local `flutter run --release` and must never be published.
+if ! grep -q 'bluebubblesRelease' "$app_gradle"; then
+  if [[ "$app_gradle_dsl" == "groovy" ]]; then
+    cat >> "$app_gradle" <<'GRADLE_SIGNING'
+
+android {
+    signingConfigs {
+        bluebubblesRelease {
+            def keystore = System.getenv("BLUEBUBBLES_KEYSTORE")
+            if (keystore) {
+                storeFile = file(keystore)
+                storePassword = System.getenv("BLUEBUBBLES_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BLUEBUBBLES_KEY_ALIAS") ?: "bluebubbles"
+                keyPassword = System.getenv("BLUEBUBBLES_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("BLUEBUBBLES_KEYSTORE")) {
+                signingConfig = signingConfigs.bluebubblesRelease
+            }
+        }
+    }
+}
+GRADLE_SIGNING
+  else
+    cat >> "$app_gradle" <<'GRADLE_SIGNING'
+
+android {
+    signingConfigs {
+        create("bluebubblesRelease") {
+            System.getenv("BLUEBUBBLES_KEYSTORE")?.let { keystore ->
+                storeFile = file(keystore)
+                storePassword = System.getenv("BLUEBUBBLES_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BLUEBUBBLES_KEY_ALIAS") ?: "bluebubbles"
+                keyPassword = System.getenv("BLUEBUBBLES_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (System.getenv("BLUEBUBBLES_KEYSTORE") != null) {
+                signingConfig = signingConfigs.getByName("bluebubblesRelease")
+            }
+        }
+    }
+}
+GRADLE_SIGNING
+  fi
+fi
+
 cd "$project_root"
 flutter pub get
 
