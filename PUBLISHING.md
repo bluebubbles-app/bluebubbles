@@ -7,6 +7,16 @@ choose **Deploy from a branch**, `main`, and `/docs`, then save. GitHub Pages
 will serve it at `https://bluebubbles-app.github.io/bluebubbles/`. The site
 uses relative asset paths and needs no build or external hosting service.
 
+The home page presents the six preview videos (iOS 3.0, iOS 17 and iOS 26,
+each with green and blue sent bubbles). Until a recording has been reviewed,
+its variant shows a "video in preparation" state. To publish a reviewed
+video, copy it to `docs/media/` with its existing name (for example
+`bluebubbles-ios17-blue.webm`), then change that variant's `"status"` from
+`"pending"` to `"ready"` in the `variantes` JSON block at the end of
+`docs/index.html`. Optionally add a still image as `"poster"` and an H.264
+copy as `"mp4"` for older Safari versions. Never mark a provisional recording
+as ready.
+
 ## Record app previews
 
 On a Mac with Flutter and an existing Android emulator, run:
@@ -17,28 +27,41 @@ git pull
 bash tool/record_preview.sh
 ```
 
-The script uses a running emulator or starts the first existing AVD. It never
-targets a physical phone. It builds `lib/preview_capture.dart` as a release
-APK and installs it under a separate `.preview` application ID, leaving the
-normal SMS app untouched. It removes the preview installation when finished
-and closes the emulator only if it started it. The emulator records directly
-on the Mac, avoiding video encoding inside the virtual Android device. For the
-recording, it temporarily reduces an existing emulator's display to 540 pixels
-wide with matching density and restores both settings afterward. It waits for
-the new preview's first frame before starting capture. It records six
-individual videos:
-iOS 3.0, iOS 17, and iOS 26, each with green and blue sent bubbles. Every video
-shows the real conversation list, a fictional conversation with automatic SMS
-composition and sending, a seven-photo preview gallery that contains only the
-supplied images, selection of the rooftop photo with an English caption, and
-the Settings screen. The regular app gallery is unchanged. Everything is in
-English. It never
-requests the default SMS role or reads phone messages or photos. The files are
-saved in `~/bluebubbles-previews/` as `bluebubbles-ios3-green.webm` and the
-corresponding names for the other five variants. Each recording lasts about
-32 seconds; the build reuses one APK output. Keep
-the videos outside the public repository until they have been reviewed. The
-script stops before building when less than 4 GB is free on the project volume.
+The script starts the first existing AVD that is already initialized and not
+running, in read-only mode (`BLUEBUBBLES_AVD` chooses another one). It never
+targets a physical phone and never creates an emulator; because the session is
+read-only, the display size, preview installation and settings it changes are
+discarded when it closes the emulator. While it runs, the emulator keeps a
+temporary disk of about 2.5 GB on the Mac. The script prints the free space and
+its estimate first, and stops if there is not enough room.
+
+It builds `lib/preview_capture.dart` as a release APK, under a separate
+`.preview` application ID that leaves the normal SMS app untouched, and
+launches it with Flutter's Skia renderer. Measured on an Apple M4, the default
+Impeller renderer needs 31 to 61 ms per frame inside the emulator (every Vulkan
+call is translated), which gave 7 to 21 distinct images per second; Skia draws
+the same screens in 2 to 18 ms and holds 60 images per second. The emulator
+records the display on the Mac at 720 x 1600 and 60 images per second. The app
+signals when its first frame is drawn, and its scenario starts only once the
+recording runs, so no video opens on the home screen or on the previous
+variant.
+
+It records six videos: iOS 3.0, iOS 17 and iOS 26, each with green and blue
+sent bubbles (pass variant names such as `ios26-blue` to record only those).
+Every video shows the real conversation list, a fictional conversation with
+automatic SMS composition and sending, a seven-photo preview gallery that
+contains only the supplied images, selection of the rooftop photo with an
+English caption, and the Settings screen. The regular app gallery is
+unchanged. Everything is in English. It never requests the default SMS role or
+reads phone messages or photos.
+
+Results go to `~/bluebubbles-previews/`: `bluebubbles-<variant>.webm` (VP9) and
+`.mp4` (H.264) for the website, a `.jpg` still, and the untouched recording in
+`raw/`. Web versions keep every recorded image with its timestamp; nothing is
+interpolated. Each video is then measured with `tool/measure_preview.py`, which
+decodes every frame and rejects a video that moves at fewer than 24 distinct
+images per second or opens on another screen. Review the videos before copying
+them to `docs/media/`.
 
 ## Android release
 

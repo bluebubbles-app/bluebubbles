@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show FramePhase;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -95,14 +97,78 @@ class _PreviewCaptureAppState extends State<PreviewCaptureApp> {
   void initState() {
     super.initState();
     _conversations = _seedConversations();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    SchedulerBinding.instance.addTimingsCallback(_recordTimings);
+  }
+
+  // Capture protocol. The app reports READY once its first frame has really
+  // been rasterized. The recorder then starts and sets the Android property
+  // debug.bluebubbles.preview to "start", so the scenario only begins while
+  // the recording is running. Without that signal it begins after 30 seconds.
+  static const _startProperty = 'debug.bluebubbles.preview';
+  bool _ready = false;
+  bool _started = false;
+  final _buildMicros = <int>[];
+  final _rasterMicros = <int>[];
+  final _vsyncStarts = <int>[];
+
+  void _recordTimings(List<FrameTiming> timings) {
+    if (!_ready) {
+      _ready = true;
       debugPrint('BLUEBUBBLES_PREVIEW_READY $_styleName $_colorName');
-      unawaited(_play());
-    });
+      unawaited(_waitForStartSignal());
+    }
+    if (!_started) return;
+    for (final timing in timings) {
+      _buildMicros.add(timing.buildDuration.inMicroseconds);
+      _rasterMicros.add(timing.rasterDuration.inMicroseconds);
+      _vsyncStarts.add(timing.timestampInMicroseconds(FramePhase.vsyncStart));
+    }
+  }
+
+  Future<void> _waitForStartSignal() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    while (!_started && DateTime.now().isBefore(deadline)) {
+      try {
+        final result = await Process.run('getprop', [_startProperty]);
+        if ('${result.stdout}'.trim() == 'start') break;
+      } on Object {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    _start();
+  }
+
+  void _start() {
+    if (_started || !mounted) return;
+    _started = true;
+    debugPrint('BLUEBUBBLES_PREVIEW_STARTED');
+    unawaited(_play().whenComplete(_reportTimings));
+  }
+
+  void _reportTimings() {
+    int percentile(List<int> values, double p) {
+      if (values.isEmpty) return 0;
+      final sorted = [...values]..sort();
+      return sorted[((sorted.length - 1) * p).round()];
+    }
+    final gaps = <int>[
+      for (var i = 1; i < _vsyncStarts.length; i++)
+        _vsyncStarts[i] - _vsyncStarts[i - 1],
+    ].where((gap) => gap < 250000).toList();
+    debugPrint('BLUEBUBBLES_PREVIEW_TIMINGS frames=${_buildMicros.length} '
+        'build_p50_ms=${percentile(_buildMicros, .5) / 1000} '
+        'build_p90_ms=${percentile(_buildMicros, .9) / 1000} '
+        'raster_p50_ms=${percentile(_rasterMicros, .5) / 1000} '
+        'raster_p90_ms=${percentile(_rasterMicros, .9) / 1000} '
+        'frame_gap_p50_ms=${percentile(gaps, .5) / 1000} '
+        'frame_gap_p90_ms=${percentile(gaps, .9) / 1000}');
+    debugPrint('BLUEBUBBLES_PREVIEW_DONE $_styleName $_colorName');
   }
 
   @override
   void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_recordTimings);
     _smsController.dispose();
     _messagesRevision.dispose();
     _syncProgress.dispose();
