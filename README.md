@@ -13,15 +13,16 @@
 </p>
 
 <p align="center">
-  <a href="https://bluebubbles-app.github.io/bluebubbles/"><strong>Watch the previews</strong></a>
+  <a href="https://bluebubbles-app.github.io/"><strong>Watch the previews</strong></a>
   ·
   <a href="#install">Install</a>
   ·
   <a href="#whats-missing">What’s missing</a>
 </p>
 
-<!-- To add an inline video player, drag an .mp4 from docs/media/ into this
-     file in GitHub's web editor: GitHub uploads it and inserts the link. -->
+<!-- To add an inline video player, drag an .mp4 from the website repository's
+     media/ folder into this file in GitHub's web editor: GitHub uploads it
+     and inserts the link. -->
 
 ## Screenshots
 
@@ -137,8 +138,8 @@ before the demo data can be removed completely.
 
 ## Website and previews
 
-The project website is in [`docs/`](docs/) and is published through GitHub
-Pages from the `main` branch’s `/docs` folder. [`PUBLISHING.md`](PUBLISHING.md)
+The website, <https://bluebubbles-app.github.io/>, has its own repository:
+[`bluebubbles-app.github.io`](https://github.com/bluebubbles-app/bluebubbles-app.github.io). [`PUBLISHING.md`](PUBLISHING.md)
 explains how the preview videos are recorded and checked.
 
 ## License and attribution

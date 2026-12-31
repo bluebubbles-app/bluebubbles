@@ -2,20 +2,22 @@
 
 ## Website
 
-The static website lives in `docs/`. In the repository's **Settings → Pages**,
-choose **Deploy from a branch**, `main`, and `/docs`, then save. GitHub Pages
-will serve it at `https://bluebubbles-app.github.io/bluebubbles/`. The site
-uses relative asset paths and needs no build or external hosting service.
+The website lives in its own repository,
+[`bluebubbles-app/bluebubbles-app.github.io`](https://github.com/bluebubbles-app/bluebubbles-app.github.io),
+and GitHub Pages serves its `main` branch at `https://bluebubbles-app.github.io/`.
+It is a static page with relative asset paths: no build step and no external
+hosting service. The old address, `https://bluebubbles-app.github.io/bluebubbles/`,
+redirects to it. Changing the app does not require changing the site.
 
 The home page presents the six preview videos (iOS 3.0, iOS 17 and iOS 26,
 each with green and blue sent bubbles). Until a recording has been reviewed,
-its variant shows a "video in preparation" state. To publish a reviewed
-video, copy it to `docs/media/` with its existing name (for example
-`bluebubbles-ios17-blue.webm`), then change that variant's `"status"` from
-`"pending"` to `"ready"` in the `variantes` JSON block at the end of
-`docs/index.html`. Optionally add a still image as `"poster"` and an H.264
-copy as `"mp4"` for older Safari versions. Never mark a provisional recording
-as ready.
+its variant shows a "preview in preparation" state. To publish a reviewed
+video, copy it to the site repository's `media/` folder with its existing name
+(for example `bluebubbles-ios17-blue.webm`), then change that variant's
+`"status"` from `"pending"` to `"ready"` in the `variantes` JSON block at the
+end of its `index.html`. Optionally add a still image as `"poster"` and an
+H.264 copy as `"mp4"` for older Safari versions. Never mark a provisional
+recording as ready.
 
 ## Record app previews
 
@@ -61,7 +63,7 @@ Results go to `~/bluebubbles-previews/`: `bluebubbles-<variant>.webm` (VP9) and
 interpolated. Each video is then measured with `tool/measure_preview.py`, which
 decodes every frame and rejects a video that moves at fewer than 24 distinct
 images per second or opens on another screen. Review the videos before copying
-them to `docs/media/`.
+them to the site repository’s `media/` folder.
 
 ## Android release
 
