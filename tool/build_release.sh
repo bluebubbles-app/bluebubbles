@@ -63,27 +63,32 @@ cp build/app/outputs/flutter-apk/app-release.apk \
 unset BLUEBUBBLES_KEYSTORE_PASSWORD
 
 expected_cert="$(keytool -printcert -jarfile "$out/bluebubbles-$version-universal.apk" \
-  2>/dev/null | sed -n 's/^Owner: //p' | head -1)"
+  2>/dev/null | sed -n 's/^Owner: //p' | sed -n 1p)"
+# Capture each tool's output before matching it: with pipefail, `grep -q`
+# closing a pipe early would make the producer fail and invert the check.
 for apk in "$out"/*.apk; do
   name="$(basename "$apk")"
   certs="$("$apksigner" verify --print-certs "$apk")"
+  badging="$("$aapt2" dump badging "$apk")"
+  listing="$(unzip -l "$apk")"
   if grep -q 'CN=Android Debug' <<<"$certs"; then
     echo "$name is signed with the debug key." >&2; exit 1
   fi
-  if "$aapt2" dump badging "$apk" | grep -q 'application-debuggable'; then
+  if grep -q 'application-debuggable' <<<"$badging"; then
     echo "$name is debuggable." >&2; exit 1
   fi
   # A release build ships the AOT-compiled Dart code as libapp.so; a debug
   # build ships a JIT kernel blob instead.
-  if ! unzip -l "$apk" | grep -q 'lib/.*/libapp.so'; then
+  if ! grep -q 'lib/.*/libapp.so' <<<"$listing"; then
     echo "$name has no AOT-compiled Dart code." >&2; exit 1
   fi
-  if unzip -l "$apk" | grep -q 'kernel_blob.bin'; then
+  if grep -q 'kernel_blob.bin' <<<"$listing"; then
     echo "$name contains a debug kernel." >&2; exit 1
   fi
   echo "$name: release, AOT, signed by ${expected_cert:-unknown}"
 done
 
 (cd "$out" && shasum -a 256 ./*.apk | sed 's# \./# #' > SHA256SUMS)
-"$aapt2" dump badging "$out/bluebubbles-$version-universal.apk" | head -1
+summary="$("$aapt2" dump badging "$out/bluebubbles-$version-universal.apk")"
+echo "${summary%%$'\n'*}"
 ls -lh "$out"
