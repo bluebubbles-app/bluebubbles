@@ -62,8 +62,6 @@ cp build/app/outputs/flutter-apk/app-release.apk \
 
 unset BLUEBUBBLES_KEYSTORE_PASSWORD
 
-expected_cert="$(keytool -printcert -jarfile "$out/bluebubbles-$version-universal.apk" \
-  2>/dev/null | sed -n 's/^Owner: //p' | sed -n 1p)"
 # Capture each tool's output before matching it: with pipefail, `grep -q`
 # closing a pipe early would make the producer fail and invert the check.
 for apk in "$out"/*.apk; do
@@ -85,7 +83,8 @@ for apk in "$out"/*.apk; do
   if grep -q 'kernel_blob.bin' <<<"$listing"; then
     echo "$name contains a debug kernel." >&2; exit 1
   fi
-  echo "$name: release, AOT, signed by ${expected_cert:-unknown}"
+  signer="$(sed -n 's/^Signer #1 certificate DN: //p' <<<"$certs")"
+  echo "$name: release, AOT, signed by $signer"
 done
 
 (cd "$out" && shasum -a 256 ./*.apk | sed 's# \./# #' > SHA256SUMS)
